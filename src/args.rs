@@ -28,19 +28,11 @@ pub enum Action {
         long_about = "Log into an existing La Passion account. Passwords are prompted without echo. With --password-stdin, supply one password line."
     )]
     Login(Credentials),
-    /// Manage projects (create, delete, cancel)
+    /// Manage and index projects (create, index, cancel)
+    #[command(arg_required_else_help = true)]
     Project {
         #[command(subcommand)]
         command: ProjectAction,
-    },
-    /// Upload this folder and queue it for indexing
-    #[command(
-        long_about = "Upload the current folder (excluding .git and ignored paths) to the pool and queue it for indexing by a connected miner."
-    )]
-    Index {
-        /// Force regeneration of saved startup preparation from scratch
-        #[arg(long)]
-        reprepare: bool,
     },
 }
 
@@ -61,8 +53,11 @@ pub enum ProjectAction {
         /// Project name; defaults to the current folder's name
         name: Option<String>,
     },
-    /// Delete the selected project record from the pool
-    Delete,
+    /// Upload this folder and queue it for indexing
+    #[command(
+        long_about = "Upload the current folder (excluding .git and ignored paths) to the pool and queue it for indexing."
+    )]
+    Index,
     /// Cancel an active or queued indexing run for the selected project
     Cancel,
 }

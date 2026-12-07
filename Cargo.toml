@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "suggestions"] }
 dotenv = "0.15"
 flate2 = "1"
 ignore = "0.4"

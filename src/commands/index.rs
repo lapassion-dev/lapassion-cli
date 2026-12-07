@@ -3,14 +3,10 @@ use crate::{archive, client};
 use anyhow::Result;
 use reqwest::Method;
 
-pub(super) async fn run(context: &Context, reprepare: bool) -> Result<()> {
+pub(super) async fn run(context: &Context) -> Result<()> {
     let (root, id) = context.current_project()?;
     let (body, packing) = archive::body(root).await?;
-    let path = if reprepare {
-        format!("/api/projects/{id}/index?reprepare=true")
-    } else {
-        format!("/api/projects/{id}/index")
-    };
+    let path = format!("/api/projects/{id}/index");
     let response = context
         .request(Method::POST, &path)?
         .header("Content-Type", "application/gzip")

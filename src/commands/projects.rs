@@ -1,4 +1,4 @@
-use super::Context;
+use super::{Context, index};
 use crate::{args::ProjectAction, client, input};
 use anyhow::Result;
 use reqwest::Method;
@@ -7,7 +7,7 @@ use serde_json::json;
 pub(super) async fn run(context: &mut Context, command: ProjectAction) -> Result<()> {
     match command {
         ProjectAction::Create { name } => create(context, name).await,
-        ProjectAction::Delete => delete(context).await,
+        ProjectAction::Index => index::run(context).await,
         ProjectAction::Cancel => cancel(context).await,
     }
 }
@@ -34,28 +34,9 @@ async fn create(context: &mut Context, name: Option<String>) -> Result<()> {
     context.config.projects.insert(key, project.id.clone());
     context.config.save()?;
     println!(
-        "Created {} ({})\nNext: lapassion index",
+        "Created {} ({})\nNext: lapassion project index",
         project.name, project.id
     );
-    Ok(())
-}
-
-async fn delete(context: &mut Context) -> Result<()> {
-    let (root, id) = context.current_project()?;
-    client::response(
-        context
-            .request(Method::DELETE, &format!("/api/projects/{id}"))?
-            .send()
-            .await?,
-    )
-    .await?;
-    if context.project.is_none()
-        && let Ok(key) = context.config.project_key(&context.server, &root)
-    {
-        context.config.projects.remove(&key);
-        let _ = context.config.save();
-    }
-    println!("Deleted project {id}");
     Ok(())
 }
 

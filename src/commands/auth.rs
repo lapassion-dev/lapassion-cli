@@ -24,7 +24,10 @@ pub(super) async fn login(context: &mut Context, credentials: Credentials) -> Re
     )
     .await?;
     let session: client::Session = response.json().await?;
-    println!("Logged in as {} ({})", session.user.username, context.server);
+    println!(
+        "Logged in as {} ({})\nNext: lapassion project create",
+        session.user.username, context.server
+    );
     context
         .config
         .sessions

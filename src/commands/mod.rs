@@ -41,6 +41,5 @@ pub async fn run(args: Args) -> Result<()> {
     match args.command {
         Action::Login(credentials) => auth::login(&mut context, credentials).await,
         Action::Project { command } => projects::run(&mut context, command).await,
-        Action::Index { reprepare } => index::run(&context, reprepare).await,
     }
 }

@@ -22,9 +22,8 @@ cargo install --path .
 
 - `lapassion login` — log in and save session
 - `lapassion project create [NAME]` — create project bound to current folder
-- `lapassion project delete` — delete project from pool
+- `lapassion project index` — upload folder and queue indexing
 - `lapassion project cancel` — cancel queued or active indexing
-- `lapassion index [--reprepare]` — upload folder and queue indexing
 - `lapassion help` — show help
 
 ## Pool URL

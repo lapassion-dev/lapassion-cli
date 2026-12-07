@@ -1,7 +1,9 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{
     collections::BTreeMap,
+    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -10,6 +12,10 @@ pub struct Config {
     pub current_server: Option<String>,
     #[serde(default)]
     pub sessions: BTreeMap<String, Session>,
+    #[serde(default)]
+    pub api_keys: BTreeMap<String, String>,
+    #[serde(default)]
+    pub api_key_users: BTreeMap<String, User>,
     #[serde(default)]
     pub projects: BTreeMap<String, String>,
 }
@@ -86,13 +92,18 @@ impl Config {
         Ok(())
     }
 
-    pub fn project_key(&self, server: &str, root: &Path) -> Result<String> {
-        let user = &self
-            .sessions
+    pub fn active_user_id(&self, server: &str) -> Option<&str> {
+        self.api_key_users
             .get(server)
-            .context("Run lapassion login first")?
-            .user;
-        Ok(format!("{}\n{}\n{}", server, user.id, root.display()))
+            .map(|u| u.id.as_str())
+            .or_else(|| self.sessions.get(server).map(|s| s.user.id.as_str()))
+    }
+
+    pub fn project_key(&self, server: &str, root: &Path) -> Result<String> {
+        let user_id = self
+            .active_user_id(server)
+            .context("Authenticate first with 'lapassion auth' or 'lapassion login'")?;
+        Ok(format!("{}\n{}\n{}", server, user_id, root.display()))
     }
 
     pub fn project(
@@ -107,7 +118,7 @@ impl Config {
         self.projects
             .get(&self.project_key(server, root)?)
             .cloned()
-            .context("Run lapassion project create from this folder first")
+            .context("Run 'lapassion project create' from this folder first")
     }
 }
 
@@ -115,6 +126,7 @@ pub fn server(explicit: Option<String>, config: &Config) -> Result<String> {
     let value = explicit
         .or_else(|| std::env::var("LAPASSION_POOL_URL").ok())
         .or_else(|| std::env::var("POOL_URL").ok())
+        .or_else(|| std::env::var("LAPASSION_VOICE_URL").ok())
         .filter(|value| !value.trim().is_empty())
         .or_else(|| config.current_server.clone())
         .unwrap_or_else(|| env!("LAPASSION_POOL_URL_EMBEDDED").to_owned());
@@ -129,6 +141,30 @@ pub fn server(explicit: Option<String>, config: &Config) -> Result<String> {
         "Provide a valid HTTP(S) pool URL without credentials or query parameters"
     );
     Ok(value.trim().trim_end_matches('/').to_owned())
+}
+
+pub fn resolve_token(explicit_key: Option<&str>, server: &str, config: &Config) -> Result<String> {
+    explicit_key
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            std::env::var("LAPASSION_API_KEY")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+        })
+        .or_else(|| {
+            std::env::var("LAPASSION_VOICE_API_KEY")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+        })
+        .or_else(|| config.api_keys.get(server).cloned())
+        .or_else(|| config.sessions.get(server).map(|s| s.token.clone()))
+        .with_context(|| {
+            format!(
+                "Not authenticated for {server}. Run 'lapassion auth' (API key) or 'lapassion login' first."
+            )
+        })
 }
 
 pub fn web_url(server: &str) -> String {
@@ -152,16 +188,14 @@ pub fn request(
     http: &reqwest::Client,
     config: &Config,
     server: &str,
+    explicit_key: Option<&str>,
     method: reqwest::Method,
     path: &str,
 ) -> Result<reqwest::RequestBuilder> {
-    Ok(http.request(method, format!("{server}{path}")).bearer_auth(
-        &config
-            .sessions
-            .get(server)
-            .context("Run lapassion login first")?
-            .token,
-    ))
+    let token = resolve_token(explicit_key, server, config)?;
+    Ok(http
+        .request(method, format!("{server}{path}"))
+        .bearer_auth(token))
 }
 
 pub async fn response(reply: reqwest::Response) -> Result<reqwest::Response> {
@@ -169,12 +203,92 @@ pub async fn response(reply: reqwest::Response) -> Result<reqwest::Response> {
         return Ok(reply);
     }
     let status = reply.status();
-    let text = reply.text().await?;
+    let text = reply.text().await.unwrap_or_default();
     if status == reqwest::StatusCode::UNAUTHORIZED {
-        bail!("Session expired or invalid; run lapassion login");
+        bail!(
+            "Unauthorized ({status}). Check your API key in Settings or re-run 'lapassion auth' / 'lapassion login'."
+        );
     }
     bail!(
         "Pool returned {status}: {}",
         text.chars().take(4096).collect::<String>()
     )
+}
+
+pub fn read_json_input(path: &Path) -> Result<Value> {
+    let raw = if path.as_os_str() == "-" {
+        let mut buf = String::new();
+        std::io::stdin()
+            .read_to_string(&mut buf)
+            .context("Reading JSON from stdin")?;
+        buf
+    } else {
+        std::fs::read_to_string(path)
+            .with_context(|| format!("Reading JSON file {}", path.display()))?
+    };
+    serde_json::from_str(&raw).context("Parsing input JSON")
+}
+
+/// Resolve (workspace, chapter_id, optional character_id) from a game workspace by slug or UUID.
+pub async fn resolve_chapter_and_npc(
+    http: &reqwest::Client,
+    config: &Config,
+    server: &str,
+    explicit_key: Option<&str>,
+    game: &str,
+    chapter_ref: &str,
+    npc_ref: Option<&str>,
+) -> Result<(Value, String, Option<String>)> {
+    let ws_res = response(
+        request(
+            http,
+            config,
+            server,
+            explicit_key,
+            reqwest::Method::GET,
+            &format!("/api/games/{game}"),
+        )?
+        .send()
+        .await?,
+    )
+    .await?;
+    let ws: Value = ws_res.json().await?;
+
+    let chapters = ws["chapters"]
+        .as_array()
+        .context("Invalid workspace response")?;
+    let chapter = chapters
+        .iter()
+        .find(|c| {
+            c["id"].as_str() == Some(chapter_ref)
+                || c["slug"]
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(chapter_ref))
+        })
+        .with_context(|| format!("Chapter '{chapter_ref}' not found in game '{game}'"))?;
+    let chapter_id = chapter["id"]
+        .as_str()
+        .context("Missing chapter id")?
+        .to_owned();
+
+    let npc_id = if let Some(target_npc) = npc_ref {
+        let chars = ws["characters"]
+            .as_array()
+            .context("Invalid characters array")?;
+        let found = chars
+            .iter()
+            .find(|c| {
+                c["chapter_id"].as_str() == Some(chapter_id.as_str())
+                    && (c["id"].as_str() == Some(target_npc)
+                        || c["character_key"]
+                            .as_str()
+                            .is_some_and(|k| k.eq_ignore_ascii_case(target_npc)))
+            })
+            .with_context(|| format!("NPC '{target_npc}' not found in chapter '{chapter_ref}'"))?;
+        Some(found["id"].as_str().context("Missing NPC id")?.to_owned())
+    } else {
+        None
+    };
+
+    Ok((ws, chapter_id, npc_id))
 }

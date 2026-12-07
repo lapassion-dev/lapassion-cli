@@ -1,8 +1,8 @@
 [package]
 name = "lapassion-cli"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-description = "CLI for uploading and indexing projects with La Passion"
+description = "Unified CLI for La Passion Pool (Code Refactor/Indexing & Game Audio Studio)"
 license = "Apache-2.0"
 build = "build.rs"
 
@@ -16,11 +16,12 @@ clap = { version = "4", features = ["derive", "suggestions"] }
 dotenv = "0.15"
 flate2 = "1"
 ignore = "0.4"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "multipart"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tar = "0.4"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util", "time"] }
 tokio-util = { version = "0.7", features = ["io", "io-util"] }
-uuid = { version = "1", features = ["serde"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }

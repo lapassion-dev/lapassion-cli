@@ -1,3 +1,4 @@
+mod audio;
 mod auth;
 mod index;
 mod projects;
@@ -13,13 +14,22 @@ use std::path::PathBuf;
 pub(super) struct Context {
     pub config: client::Config,
     pub server: String,
+    pub api_key: Option<String>,
     pub http: reqwest::Client,
     pub project: Option<uuid::Uuid>,
+    pub json: bool,
 }
 
 impl Context {
     pub fn request(&self, method: Method, path: &str) -> Result<reqwest::RequestBuilder> {
-        client::request(&self.http, &self.config, &self.server, method, path)
+        client::request(
+            &self.http,
+            &self.config,
+            &self.server,
+            self.api_key.as_deref(),
+            method,
+            path,
+        )
     }
 
     pub fn current_project(&self) -> Result<(PathBuf, String)> {
@@ -35,11 +45,17 @@ pub async fn run(args: Args) -> Result<()> {
     let mut context = Context {
         config,
         server,
+        api_key: args.api_key,
         http: client::http()?,
         project: args.project,
+        json: args.json,
     };
     match args.command {
+        Action::Auth(auth_args) => auth::auth_key(&mut context, auth_args).await,
         Action::Login(credentials) => auth::login(&mut context, credentials).await,
+        Action::Whoami => auth::whoami(&context).await,
+        Action::Logout => auth::logout(&mut context),
         Action::Project { command } => projects::run(&mut context, command).await,
+        Action::Audio { command } => audio::run(&context, command).await,
     }
 }

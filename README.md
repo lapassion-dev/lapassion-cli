@@ -1,31 +1,43 @@
 # La Passion CLI
 
-Upload and index local projects with [La Passion](https://lapassion.dev).
+Unified command-line interface for **La Passion Pool** — covering both **Code Refactor / Indexing Projects** and **Game Audio Studio** (NPC voice acting, SFX generation, loudness calibration, and asset export).
 
 ## Install
 
-Linux / macOS (prebuilt binary):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/lapassion-dev/lapassion-cli/main/scripts/install.sh | sh
-```
-
-Windows: download `lapassion-x86_64-pc-windows-msvc.zip` from GitHub Releases.
-
-Or build from source:
+Build and install from source:
 
 ```sh
 cargo install --path .
 ```
 
+## Authentication
+
+Use a personal API key created in **La Passion Pool → Settings** (works for both projects and audio studio), or log in with username/password:
+
+```sh
+lapassion auth --server https://lapassion.dev --key lp_...
+# or:
+lapassion login
+lapassion whoami
+```
+
 ## Commands
 
-- `lapassion login` — log in and save session
+### Code Projects
 - `lapassion project create [NAME]` — create project bound to current folder
 - `lapassion project index` — upload folder and queue indexing
 - `lapassion project cancel` — cancel queued or active indexing
-- `lapassion help` — show help
 
-## Pool URL
+### Game Audio Studio
+- `lapassion audio schema <show|example>` — print JSON schema & canonical example
+- `lapassion audio validate <FILE> [--kind game|character]` — validate JSON manifest
+- `lapassion audio game <list|create|show|sync|generate|cancel|delete>` — manage games & batch generation
+- `lapassion audio chapter <list|create|delete>` — manage game chapters
+- `lapassion audio npc <list|show|upsert|portrait|voice-ref|upload-audio|generate|cancel|delete>` — manage NPCs & voice lines
+- `lapassion audio sfx <list|upsert|set-volume|upload-audio|video-ref|generate|cancel|delete>` — manage SFX, reference videos, and per-sound dB volume
+- `lapassion audio export --game <SLUG> --format ogg --out ./audio` — export `voice-map.json` + transcoded audio
 
-Default URL is `https://lapassion.dev`. Override via `--server URL`, `LAPASSION_POOL_URL` (or `POOL_URL`) in your environment or `.env`.
+## Pool URL & API Key
+
+- Server resolution: `--server URL` → `LAPASSION_POOL_URL` / `POOL_URL` → saved server → `https://lapassion.dev`
+- Auth resolution: `--api-key KEY` → `LAPASSION_API_KEY` → saved API key → saved login session

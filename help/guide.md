@@ -32,7 +32,8 @@ Workflow:
   7. Export complete voice-map.json + transcoded voice & SFX audio clips:
        lapassion audio export --game my-game --format ogg --out ./audio
 
-  Uninstall:
+  Shell completions & Uninstall:
+       lapassion completions zsh --install
        lapassion uninstall [--yes] [--keep-config]
 
 Resolution order:

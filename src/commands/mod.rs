@@ -1,5 +1,6 @@
 mod audio;
 mod auth;
+mod completions;
 mod index;
 mod projects;
 mod uninstall;
@@ -41,8 +42,10 @@ impl Context {
 }
 
 pub async fn run(args: Args) -> Result<()> {
-    if let Action::Uninstall(uninstall_args) = args.command {
-        return uninstall::run(uninstall_args, args.json);
+    match args.command {
+        Action::Uninstall(uninstall_args) => return uninstall::run(uninstall_args, args.json),
+        Action::Completions(comp_args) => return completions::run(comp_args),
+        _ => {}
     }
     let config = client::Config::load()?;
     let server = client::server(args.server, &config)?;
@@ -59,7 +62,7 @@ pub async fn run(args: Args) -> Result<()> {
         Action::Login(credentials) => auth::login(&mut context, credentials).await,
         Action::Whoami => auth::whoami(&context).await,
         Action::Logout => auth::logout(&mut context),
-        Action::Uninstall(_) => unreachable!(),
+        Action::Uninstall(_) | Action::Completions(_) => unreachable!(),
         Action::Project { command } => projects::run(&mut context, command).await,
         Action::Audio { command } => audio::run(&context, command).await,
     }

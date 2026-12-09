@@ -49,6 +49,8 @@ pub enum Action {
     Logout,
     /// Uninstall the lapassion CLI binary and saved configuration
     Uninstall(UninstallArgs),
+    /// Generate or install shell tab completions (zsh, bash, fish, powershell, elvish)
+    Completions(CompletionsArgs),
     /// Manage and index code refactor/audit projects (create, index, cancel)
     #[command(arg_required_else_help = true)]
     Project {
@@ -91,6 +93,16 @@ pub struct UninstallArgs {
     /// Keep saved configuration and credentials
     #[arg(long)]
     pub keep_config: bool,
+}
+
+#[derive(ClapArgs)]
+pub struct CompletionsArgs {
+    /// Target shell (zsh, bash, fish, powershell, elvish)
+    #[arg(value_enum)]
+    pub shell: clap_complete::Shell,
+    /// Install completion script into your shell's user completion directory
+    #[arg(long)]
+    pub install: bool,
 }
 
 #[derive(Subcommand)]

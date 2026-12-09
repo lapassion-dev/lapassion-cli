@@ -38,6 +38,11 @@ tar -xzf "$tmp/lapassion.tar.gz" -C "$tmp"
 install -m 0755 "$tmp/lapassion" "$INSTALL_DIR/lapassion"
 
 printf 'Installed %s/lapassion\n' "$INSTALL_DIR"
+case "${SHELL:-}" in
+  */zsh)  "$INSTALL_DIR/lapassion" completions zsh --install >/dev/null 2>&1 || true ;;
+  */bash) "$INSTALL_DIR/lapassion" completions bash --install >/dev/null 2>&1 || true ;;
+  */fish) "$INSTALL_DIR/lapassion" completions fish --install >/dev/null 2>&1 || true ;;
+esac
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *) printf 'Add %s to your PATH to run `lapassion`.\n' "$INSTALL_DIR" ;;

@@ -10,6 +10,17 @@ Build and install from source:
 cargo install --path .
 ```
 
+## Shell Completions
+
+Enable Tab completion for `zsh`, `bash`, or `fish`:
+
+```sh
+lapassion completions zsh --install
+# or bash / fish:
+lapassion completions bash --install
+lapassion completions fish --install
+```
+
 ## Uninstall
 
 Remove the installed CLI binary and saved configuration:

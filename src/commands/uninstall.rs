@@ -1,3 +1,4 @@
+use super::completions;
 use crate::{args::UninstallArgs, client, input};
 use anyhow::{Context, Result, bail};
 use serde_json::json;
@@ -10,6 +11,7 @@ use std::{
 pub(super) fn run(args: UninstallArgs, json_output: bool) -> Result<()> {
     let exe = std::env::current_exe().context("Resolving current executable path")?;
     let symlinks = find_symlinks(&exe);
+    let completion_files = completions::existing_completion_files();
     let config_path = if args.keep_config {
         None
     } else {
@@ -25,12 +27,15 @@ pub(super) fn run(args: UninstallArgs, json_output: bool) -> Result<()> {
             bail!("Pass --yes to confirm uninstall when using --json");
         }
         println!("This will remove:");
-        println!("  Binary:  {}", exe.display());
+        println!("  Binary:     {}", exe.display());
         for link in &symlinks {
-            println!("  Symlink: {}", link.display());
+            println!("  Symlink:    {}", link.display());
+        }
+        for comp in &completion_files {
+            println!("  Completion: {}", comp.display());
         }
         if let Some(ref cfg) = config_path {
-            println!("  Config:  {}", cfg.display());
+            println!("  Config:     {}", cfg.display());
         }
         let answer = input::prompt("Proceed with uninstall? [y/N]: ")?;
         if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
@@ -44,6 +49,10 @@ pub(super) fn run(args: UninstallArgs, json_output: bool) -> Result<()> {
     }
 
     let scheduled_deletion = remove_executable(&exe)?;
+
+    for comp in &completion_files {
+        remove_file_with_hint(comp, "completion file")?;
+    }
 
     let mut removed_config: Option<PathBuf> = None;
     if let Some(ref cfg) = config_path {
@@ -64,21 +73,25 @@ pub(super) fn run(args: UninstallArgs, json_output: bool) -> Result<()> {
                 "uninstalled": true,
                 "binary": exe,
                 "symlinks_removed": symlinks,
+                "completions_removed": completion_files,
                 "config_removed": removed_config,
                 "scheduled_deletion": scheduled_deletion,
             }))?
         );
     } else {
         for link in &symlinks {
-            println!("Removed symlink: {}", link.display());
+            println!("Removed symlink:    {}", link.display());
         }
         if scheduled_deletion {
             println!("Scheduled binary removal on exit: {}", exe.display());
         } else {
-            println!("Removed binary:  {}", exe.display());
+            println!("Removed binary:     {}", exe.display());
+        }
+        for comp in &completion_files {
+            println!("Removed completion: {}", comp.display());
         }
         if let Some(ref cfg) = removed_config {
-            println!("Removed config:  {}", cfg.display());
+            println!("Removed config:     {}", cfg.display());
         }
         println!("lapassion has been uninstalled.");
     }

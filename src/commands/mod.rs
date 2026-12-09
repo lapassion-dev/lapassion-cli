@@ -1,6 +1,7 @@
 mod audio;
 mod auth;
 mod completions;
+mod game;
 mod index;
 mod projects;
 mod uninstall;
@@ -64,6 +65,7 @@ pub async fn run(args: Args) -> Result<()> {
         Action::Logout => auth::logout(&mut context),
         Action::Uninstall(_) | Action::Completions(_) => unreachable!(),
         Action::Project { command } => projects::run(&mut context, command).await,
+        Action::Game { command } => game::run(&context, command).await,
         Action::Audio { command } => audio::run(&context, command).await,
     }
 }

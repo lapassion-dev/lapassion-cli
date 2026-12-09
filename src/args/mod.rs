@@ -1,7 +1,9 @@
 mod audio;
+mod game;
 mod sfx;
 
 pub use audio::*;
+pub use game::*;
 pub use sfx::*;
 
 use crate::help;
@@ -11,7 +13,7 @@ use clap::{Args as ClapArgs, Parser, Subcommand};
 #[command(
     name = "lapassion",
     version,
-    about = "Unified CLI for La Passion Pool (code indexing/audits and game audio studio)",
+    about = "Unified CLI for La Passion Pool (code indexing/audits, game schemes, and embedded audio studio)",
     arg_required_else_help = true,
     after_help = "Run 'lapassion help' or 'lapassion --help' for the full guide.",
     after_long_help = help::GUIDE
@@ -26,7 +28,7 @@ pub struct Args {
     /// Use an owned project UUID instead of the current folder's saved project
     #[arg(long, global = true, value_name = "UUID")]
     pub project: Option<uuid::Uuid>,
-    /// Output machine-readable JSON (supported by auth & audio commands)
+    /// Output machine-readable JSON (supported by auth, game, and audio commands)
     #[arg(long, global = true)]
     pub json: bool,
     #[command(subcommand)]
@@ -57,7 +59,13 @@ pub enum Action {
         #[command(subcommand)]
         command: ProjectAction,
     },
-    /// Manage Game Audio Studio games, chapters, NPCs, voices, SFX, and exports
+    /// Manage games, dynamic game schemes, and embedded Audio Studio
+    #[command(arg_required_else_help = true)]
+    Game {
+        #[command(subcommand)]
+        command: GameTopAction,
+    },
+    /// Alias for 'lapassion game audio' (Game Audio Studio voices, SFX, and exports)
     #[command(arg_required_else_help = true)]
     Audio {
         #[command(subcommand)]

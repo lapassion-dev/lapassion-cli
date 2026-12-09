@@ -4,25 +4,61 @@ use std::path::PathBuf;
 
 #[derive(Subcommand)]
 pub enum AudioAction {
-    /// Inspect JSON schema and canonical example for LLM agents
+    /// Inspect Audio Studio JSON schema and canonical example for LLM agents
     Schema {
         #[command(subcommand)]
         command: SchemaAction,
     },
-    /// Validate a game or character JSON file against the server validator
+    /// Validate a game audio, character, or game_scheme JSON file against the server validator
     Validate {
         /// Path to JSON file (or '-' for stdin)
         file: PathBuf,
-        /// Payload kind: 'game' or 'character'
+        /// Payload kind: 'game', 'character', or 'game_scheme'
         #[arg(long, default_value = "game")]
         kind: String,
     },
-    /// Manage games (list, create, show, sync, generate, cancel, delete)
+    /// Sync (upsert) a full game audio manifest JSON (chapters + NPCs + global/chapter sounds)
+    Sync {
+        /// Path to game audio JSON file (or '-' for stdin)
+        file: PathBuf,
+    },
+    /// Global generate across NPCs, global sounds, chapter sounds, or everything
+    Generate {
+        /// Game slug or UUID
+        game: String,
+        /// Scope: all, npcs, sounds, global_sounds, chapter
+        #[arg(long, default_value = "all")]
+        scope: String,
+        /// Chapter slug or UUID (required when --scope chapter)
+        #[arg(long)]
+        chapter: Option<String>,
+        /// Only generate items missing active audio (omit to regenerate everything in scope)
+        #[arg(long)]
+        only_missing: bool,
+        /// Override voice engine (dramabox, indextts2, chatterbox, chatterbox_turbo, maya1, auto)
+        #[arg(long)]
+        voice_engine: Option<String>,
+        /// Override SFX engine (stable_audio_3, mmaudio, auto)
+        #[arg(long)]
+        sfx_engine: Option<String>,
+    },
+    /// Cancel all active/queued audio jobs in a game
+    Cancel {
+        /// Game slug or UUID
+        game: String,
+        /// Scope: all, npcs, sounds, global_sounds, chapter
+        #[arg(long, default_value = "all")]
+        scope: String,
+        /// Optional chapter slug or UUID when --scope chapter
+        #[arg(long)]
+        chapter: Option<String>,
+    },
+    /// Legacy game audio subcommands (list, create, show, sync, generate, cancel, delete)
     Game {
         #[command(subcommand)]
         command: GameAction,
     },
-    /// Manage chapters inside a game
+    /// Manage chapters inside a game's Audio Studio
     Chapter {
         #[command(subcommand)]
         command: ChapterAction,
@@ -64,7 +100,7 @@ pub enum AudioAction {
 pub enum SchemaAction {
     /// Print the full JSON schema and notes for agents
     Show,
-    /// Print a complete multi-chapter game example JSON
+    /// Print a complete multi-chapter game audio example JSON
     Example,
 }
 
@@ -82,12 +118,12 @@ pub enum GameAction {
         #[arg(long, default_value = "ogg")]
         format: String,
     },
-    /// Show full workspace JSON for a game
+    /// Show full audio workspace JSON for a game
     Show {
         /// Game slug or UUID
         game: String,
     },
-    /// Sync (upsert) an entire game JSON manifest (chapters + NPCs + global/chapter sounds)
+    /// Sync (upsert) an entire game audio JSON manifest (chapters + NPCs + global/chapter sounds)
     Sync {
         /// Path to game JSON file (or '-' for stdin)
         file: PathBuf,

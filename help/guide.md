@@ -10,27 +10,37 @@ Workflow:
        lapassion project index
        lapassion project cancel
 
-  Game Audio Studio (Voices + SFX + Export):
-  3. Inspect JSON schema & validate game/character manifests:
-       lapassion audio schema show
-       lapassion audio schema example
-       lapassion audio validate game.json --kind game
-  4. Sync an entire game (chapters + NPCs + scripts + heard cues + global/chapter SFX):
-       lapassion audio game sync game.json
-       lapassion audio game list
-  5. Manage & calibrate sound effects (Stable Audio 3 / MMAudio):
-       lapassion audio sfx list --game my-game
-       lapassion audio sfx upsert --game my-game --key glass_shatter --name "Glass Shatter" \
+  Games & Dynamic Game Schemes:
+  3. Create & list games (each game embeds its Audio Studio):
+       lapassion game create "My Game"
+       lapassion game list
+       lapassion game show my-game
+  4. Inspect dynamic Game Scheme JSON schema & sync a game's structure (characters, mechanics, objects, params, relations):
+       lapassion game scheme schema
+       lapassion game scheme example
+       lapassion game scheme validate scheme.json
+       lapassion game scheme sync my-game scheme.json
+       lapassion game scheme show my-game
+
+  Embedded Game Audio Studio (also available via legacy 'lapassion audio ...' alias):
+  5. Inspect Audio Studio JSON schema & sync audio manifest (chapters + NPCs + scripts + heard cues + SFX):
+       lapassion game audio schema show
+       lapassion game audio schema example
+       lapassion game audio validate audio.json --kind game
+       lapassion game audio sync audio.json
+  6. Manage & calibrate sound effects (Stable Audio 3 / MMAudio):
+       lapassion game audio sfx list --game my-game
+       lapassion game audio sfx upsert --game my-game --key glass_shatter --name "Glass Shatter" \
          --category destruction --duration 3.0 --volume-db -12.0 --prompt "Large glass window shattering"
-       lapassion audio sfx set-volume --game my-game --sound glass_shatter --volume-db -14.0
-       lapassion audio sfx generate --game my-game --sound glass_shatter
-  6. Manage NPC portraits, speaker voice refs, and voice generation:
-       lapassion audio npc portrait --game my-game --chapter ch1 --npc mara_voss portrait.png
-       lapassion audio npc voice-ref --game my-game --chapter ch1 --npc mara_voss ref.wav
-       lapassion audio npc generate --game my-game --chapter ch1 --npc mara_voss --only-missing
-       lapassion audio game generate my-game --scope all --only-missing
-  7. Export complete voice-map.json + transcoded voice & SFX audio clips:
-       lapassion audio export --game my-game --format ogg --out ./audio
+       lapassion game audio sfx set-volume --game my-game --sound glass_shatter --volume-db -14.0
+       lapassion game audio sfx generate --game my-game --sound glass_shatter
+  7. Manage NPC portraits, speaker voice refs, and voice generation:
+       lapassion game audio npc portrait --game my-game --chapter ch1 --npc mara_voss portrait.png
+       lapassion game audio npc voice-ref --game my-game --chapter ch1 --npc mara_voss ref.wav
+       lapassion game audio npc generate --game my-game --chapter ch1 --npc mara_voss --only-missing
+       lapassion game audio generate my-game --scope all --only-missing
+  8. Export complete voice-map.json + transcoded voice & SFX audio clips:
+       lapassion game audio export --game my-game --format ogg --out ./audio
 
   Shell completions & Uninstall:
        lapassion completions zsh --install

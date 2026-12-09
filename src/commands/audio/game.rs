@@ -19,11 +19,13 @@ pub(super) async fn run(context: &Context, action: GameAction) -> Result<()> {
                 } else {
                     for g in arr {
                         println!(
-                            "{:<28} {:<30} chapters={} npcs={} voiced={}",
+                            "{:<28} {:<26} nodes={} chapters={} npcs={} sfx={} voiced={}",
                             g["slug"].as_str().unwrap_or(""),
                             g["name"].as_str().unwrap_or(""),
+                            g["scheme_node_count"],
                             g["chapter_count"],
                             g["character_count"],
+                            g["sound_count"],
                             g["voiced_lines"],
                         );
                     }

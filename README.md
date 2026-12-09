@@ -10,6 +10,16 @@ Build and install from source:
 cargo install --path .
 ```
 
+## Uninstall
+
+Remove the installed CLI binary and saved configuration:
+
+```sh
+lapassion uninstall
+```
+
+Pass `--yes` to skip confirmation or `--keep-config` to preserve saved credentials.
+
 ## Authentication
 
 Use a personal API key created in **La Passion Pool → Settings** (works for both projects and audio studio), or log in with username/password:

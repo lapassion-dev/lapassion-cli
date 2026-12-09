@@ -2,6 +2,7 @@ mod audio;
 mod auth;
 mod index;
 mod projects;
+mod uninstall;
 
 use crate::{
     args::{Action, Args},
@@ -40,6 +41,9 @@ impl Context {
 }
 
 pub async fn run(args: Args) -> Result<()> {
+    if let Action::Uninstall(uninstall_args) = args.command {
+        return uninstall::run(uninstall_args, args.json);
+    }
     let config = client::Config::load()?;
     let server = client::server(args.server, &config)?;
     let mut context = Context {
@@ -55,6 +59,7 @@ pub async fn run(args: Args) -> Result<()> {
         Action::Login(credentials) => auth::login(&mut context, credentials).await,
         Action::Whoami => auth::whoami(&context).await,
         Action::Logout => auth::logout(&mut context),
+        Action::Uninstall(_) => unreachable!(),
         Action::Project { command } => projects::run(&mut context, command).await,
         Action::Audio { command } => audio::run(&context, command).await,
     }

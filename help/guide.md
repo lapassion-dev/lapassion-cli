@@ -32,6 +32,9 @@ Workflow:
   7. Export complete voice-map.json + transcoded voice & SFX audio clips:
        lapassion audio export --game my-game --format ogg --out ./audio
 
+  Uninstall:
+       lapassion uninstall [--yes] [--keep-config]
+
 Resolution order:
   Server:  --server URL  >  LAPASSION_POOL_URL / POOL_URL (env/.env)  >  saved server  >  https://lapassion.dev
   Auth:    --api-key KEY >  LAPASSION_API_KEY (env/.env)               >  saved API key >  saved login session

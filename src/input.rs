@@ -1,8 +1,5 @@
-use anyhow::{Context, Result};
-use std::{
-    io::{self, Write},
-    path::PathBuf,
-};
+use anyhow::Result;
+use std::io::{self, Write};
 
 pub fn prompt(label: &str) -> Result<String> {
     print!("{label}");
@@ -20,10 +17,4 @@ pub fn password(stdin: bool, label: &str) -> Result<String> {
     } else {
         Ok(rpassword::prompt_password(label)?)
     }
-}
-
-pub fn project_root() -> Result<PathBuf> {
-    std::env::current_dir()?
-        .canonicalize()
-        .context("Reading current project folder")
 }

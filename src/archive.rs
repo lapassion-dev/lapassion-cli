@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -15,8 +15,12 @@ pub fn files(root: &Path) -> Result<Vec<PathBuf>> {
         .git_exclude(true)
         .git_global(false)
         .require_git(false)
+        .add_custom_ignore_filename(".lapassionignore")
         .follow_links(false)
-        .filter_entry(|entry| entry.file_name() != ".git")
+        .filter_entry(|entry| {
+            let name = entry.file_name();
+            name != ".git" && name != ".lapassion" && name != ".lapassion-game.json"
+        })
         .build();
     for entry in walk {
         let entry = entry?;
@@ -70,40 +74,4 @@ pub fn files(root: &Path) -> Result<Vec<PathBuf>> {
         eprintln!("Skipped {skipped_links} broken, ignored, or external symlink(s)");
     }
     Ok(paths.into_iter().collect())
-}
-
-pub async fn body(
-    root: PathBuf,
-) -> Result<(reqwest::Body, tokio::task::JoinHandle<Result<usize>>)> {
-    let selected = tokio::task::spawn_blocking({
-        let root = root.clone();
-        move || files(&root)
-    })
-    .await??;
-    println!(
-        "Uploading {} files (Git metadata and ignored files excluded)…",
-        selected.len()
-    );
-    let (reader, writer) = tokio::io::duplex(64 * 1024);
-    let task = tokio::task::spawn_blocking(move || {
-        let encoder = flate2::write::GzEncoder::new(
-            tokio_util::io::SyncIoBridge::new(writer),
-            flate2::Compression::fast(),
-        );
-        let mut archive = tar::Builder::new(encoder);
-        archive.sparse(false);
-        archive.follow_symlinks(false);
-        for relative in &selected {
-            let tar_name = relative.to_string_lossy().replace('\\', "/");
-            archive
-                .append_path_with_name(root.join(relative), tar_name)
-                .with_context(|| format!("Uploading {}", relative.display()))?;
-        }
-        archive.into_inner()?.finish()?;
-        Ok(selected.len())
-    });
-    Ok((
-        reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::new(reader)),
-        task,
-    ))
 }

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::io::BufRead;
 
 pub(super) async fn auth_key(context: &mut Context, args: AuthArgs) -> Result<()> {
-    let key = if let Some(k) = args.key {
+    let key = if let Some(k) = args.key.or_else(|| context.api_key.clone()) {
         k.trim().to_owned()
     } else if args.key_stdin {
         let mut line = String::new();
@@ -111,7 +111,7 @@ pub(super) async fn login(context: &mut Context, credentials: Credentials) -> Re
         );
     } else {
         println!(
-            "Logged in as {} ({})\nNext: lapassion project create  |  lapassion audio game list",
+            "Logged in as {} ({})\nNext: lapassion repo list  |  lapassion clone <url>",
             logged_user, context.server
         );
     }

@@ -1,4 +1,3 @@
-mod archive;
 mod args;
 mod client;
 mod commands;

@@ -83,25 +83,13 @@ impl Config {
         std::fs::rename(temporary, path)?;
         Ok(())
     }
-
-    pub fn active_username(&self, server: &str) -> Option<&str> {
-        self.api_key_users
-            .get(server)
-            .map(|u| u.username.as_str())
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                self.sessions
-                    .get(server)
-                    .map(|s| s.user.username.as_str())
-                    .filter(|s| !s.is_empty())
-            })
-    }
 }
 
 pub fn server(explicit: Option<String>, config: &Config) -> Result<String> {
     let value = explicit
         .or_else(|| std::env::var("LAPASSION_POOL_URL").ok())
         .or_else(|| std::env::var("POOL_URL").ok())
+        .or_else(|| std::env::var("LAPASSION_VOICE_URL").ok())
         .filter(|value| !value.trim().is_empty())
         .or_else(|| config.current_server.clone())
         .unwrap_or_else(|| env!("LAPASSION_POOL_URL_EMBEDDED").to_owned());
@@ -113,12 +101,12 @@ pub fn server(explicit: Option<String>, config: &Config) -> Result<String> {
             && url.password().is_none()
             && url.query().is_none()
             && url.fragment().is_none(),
-        "Provide a valid HTTP(S) server URL without credentials or query parameters"
+        "Provide a valid HTTP(S) studio URL without credentials or query parameters"
     );
     Ok(value.trim().trim_end_matches('/').to_owned())
 }
 
-pub fn optional_token(explicit_key: Option<&str>, server: &str, config: &Config) -> Option<String> {
+pub fn resolve_token(explicit_key: Option<&str>, server: &str, config: &Config) -> Result<String> {
     explicit_key
         .map(str::trim)
         .filter(|v| !v.is_empty())
@@ -126,19 +114,20 @@ pub fn optional_token(explicit_key: Option<&str>, server: &str, config: &Config)
         .or_else(|| {
             std::env::var("LAPASSION_API_KEY")
                 .ok()
-                .map(|v| v.trim().to_owned())
-                .filter(|v| !v.is_empty())
+                .filter(|v| !v.trim().is_empty())
+        })
+        .or_else(|| {
+            std::env::var("LAPASSION_VOICE_API_KEY")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
         })
         .or_else(|| config.api_keys.get(server).cloned())
         .or_else(|| config.sessions.get(server).map(|s| s.token.clone()))
-}
-
-pub fn resolve_token(explicit_key: Option<&str>, server: &str, config: &Config) -> Result<String> {
-    optional_token(explicit_key, server, config).with_context(|| {
-        format!(
-            "Not authenticated for {server}. Run 'lapassion auth' (API key) or 'lapassion login' first."
-        )
-    })
+        .with_context(|| {
+            format!(
+                "Not authenticated for {server}. Run 'lapassion auth' (API key) or 'lapassion login' first."
+            )
+        })
 }
 
 pub fn http() -> Result<reqwest::Client> {
@@ -164,21 +153,6 @@ pub fn request(
         .bearer_auth(token))
 }
 
-pub fn request_optional_auth(
-    http: &reqwest::Client,
-    config: &Config,
-    server: &str,
-    explicit_key: Option<&str>,
-    method: reqwest::Method,
-    path: &str,
-) -> reqwest::RequestBuilder {
-    let req = http.request(method, format!("{server}{path}"));
-    match optional_token(explicit_key, server, config) {
-        Some(token) => req.bearer_auth(token),
-        None => req,
-    }
-}
-
 pub async fn response(reply: reqwest::Response) -> Result<reqwest::Response> {
     if reply.status().is_success() {
         return Ok(reply);
@@ -187,11 +161,11 @@ pub async fn response(reply: reqwest::Response) -> Result<reqwest::Response> {
     let text = reply.text().await.unwrap_or_default();
     if status == reqwest::StatusCode::UNAUTHORIZED {
         bail!(
-            "Unauthorized ({status}). Check your API key in Settings or run 'lapassion auth' / 'lapassion login'."
+            "Unauthorized ({status}). Check your API key in Settings or re-run 'lapassion auth' / 'lapassion login'."
         );
     }
     bail!(
-        "Server returned {status}: {}",
+        "Audio studio returned {status}: {}",
         text.chars().take(4096).collect::<String>()
     )
 }
@@ -208,4 +182,68 @@ pub fn read_json_input(path: &Path) -> Result<Value> {
             .with_context(|| format!("Reading JSON file {}", path.display()))?
     };
     serde_json::from_str(&raw).context("Parsing input JSON")
+}
+
+/// Resolve (workspace, chapter_id, optional character_id) from a game workspace by slug or UUID.
+pub async fn resolve_chapter_and_npc(
+    http: &reqwest::Client,
+    config: &Config,
+    server: &str,
+    explicit_key: Option<&str>,
+    game: &str,
+    chapter_ref: &str,
+    npc_ref: Option<&str>,
+) -> Result<(Value, String, Option<String>)> {
+    let ws_res = response(
+        request(
+            http,
+            config,
+            server,
+            explicit_key,
+            reqwest::Method::GET,
+            &format!("/api/games/{game}"),
+        )?
+        .send()
+        .await?,
+    )
+    .await?;
+    let ws: Value = ws_res.json().await?;
+
+    let chapters = ws["chapters"]
+        .as_array()
+        .context("Invalid workspace response")?;
+    let chapter = chapters
+        .iter()
+        .find(|c| {
+            c["id"].as_str() == Some(chapter_ref)
+                || c["slug"]
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(chapter_ref))
+        })
+        .with_context(|| format!("Chapter '{chapter_ref}' not found in game '{game}'"))?;
+    let chapter_id = chapter["id"]
+        .as_str()
+        .context("Missing chapter id")?
+        .to_owned();
+
+    let npc_id = if let Some(target_npc) = npc_ref {
+        let chars = ws["characters"]
+            .as_array()
+            .context("Invalid characters array")?;
+        let found = chars
+            .iter()
+            .find(|c| {
+                c["chapter_id"].as_str() == Some(chapter_id.as_str())
+                    && (c["id"].as_str() == Some(target_npc)
+                        || c["character_key"]
+                            .as_str()
+                            .is_some_and(|k| k.eq_ignore_ascii_case(target_npc)))
+            })
+            .with_context(|| format!("NPC '{target_npc}' not found in chapter '{chapter_ref}'"))?;
+        Some(found["id"].as_str().context("Missing NPC id")?.to_owned())
+    } else {
+        None
+    };
+
+    Ok((ws, chapter_id, npc_id))
 }

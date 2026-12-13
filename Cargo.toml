@@ -2,7 +2,7 @@
 name = "lapassion-cli"
 version = "0.3.0"
 edition = "2024"
-description = "Git-like CLI for La Passion schema-first repositories and Kanban boards"
+description = "CLI for La Passion Audio Studio (game voices, NPC scripts, SFX, and audio pack exports)"
 license = "Apache-2.0"
 build = "build.rs"
 
@@ -15,14 +15,10 @@ anyhow = "1"
 clap = { version = "4", features = ["derive", "suggestions"] }
 clap_complete = "4"
 dotenv = "0.15"
-flate2 = "1"
-ignore = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "multipart"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tar = "0.4"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util", "time"] }
-tokio-util = { version = "0.7", features = ["io", "io-util"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
